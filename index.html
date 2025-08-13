@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stock Market Tracker</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2e;
+      --muted: #6b7a90;
+      --text: #e6eefc;
+      --accent: #4da3ff;
+      --up: #1fbf75;
+      --down: #ff5c5c;
+      --warn: #f0b429;
+      --chip: #1b2642;
+      --border: #223055;
+      --shadow: 0 10px 30px rgba(5, 12, 32, 0.35);
+    }
+    [data-theme="light"] {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --muted: #6b7280;
+      --text: #0f172a;
+      --accent: #2563eb;
+      --up: #059669;
+      --down: #dc2626;
+      --warn: #b45309;
+      --chip: #eef2ff;
+      --border: #e5e7eb;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font: 14px/1.35 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky; top: 0; z-index: 2;
+      display: flex; align-items: center; gap: 12px; justify-content: space-between;
+      padding: 16px clamp(16px, 4vw, 32px);
+      background: linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,0));
+      backdrop-filter: blur(6px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), #14b8a6); box-shadow: var(--shadow); }
+    h1 { font-size: clamp(18px, 2.4vw, 24px); margin: 0; font-weight: 700; letter-spacing: 0.3px; }
+    .small { color: var(--muted); font-size: 12px; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 12px clamp(16px, 4vw, 32px) 40px; }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .toolbar { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 16px; }
+    @media (min-width: 720px) { .toolbar { grid-template-columns: 1.3fr 1fr 1fr auto; align-items: center; } }
+
+    .input, select, button {
+      width: 100%;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      border-radius: 12px;
+      outline: none;
+    }
+    .input::placeholder { color: var(--muted); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .muted { color: var(--muted); }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--chip); border: 1px solid var(--border); }
+
+    button.primary { background: linear-gradient(135deg, var(--accent), #7c3aed); border: none; color: #fff; font-weight: 600; cursor: pointer; }
+    button.ghost { background: transparent; cursor: pointer; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 14px; border-top: 1px solid var(--border); vertical-align: middle; }
+    thead th { text-align: left; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+    .price { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+    .pos { color: var(--up); }
+    .neg { color: var(--down); }
+    .warn { color: var(--warn); }
+
+    .right { text-align: right; }
+    .center { text-align: center; }
+
+    .grid { display: grid; gap: 16px; }
+
+    footer { margin-top: 24px; color: var(--muted); }
+
+    .countdown { min-width: 44px; display: inline-block; text-align: right; }
+
+    .small-link { color: var(--accent); text-decoration: none; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Stock Market Tracker</h1>
+        <div class="small">HTML • CSS • JS — no build tools needed</div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="chip"><strong>Theme</strong>
+        <select id="themeSelect">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </span>
+    </div>
+  </header>
+
+  <div class="container grid">
+    <section class="panel">
+      <div class="toolbar">
+        <input id="symbolInput" class="input" placeholder="Add ticker(s): e.g. AAPL, MSFT, TSLA" />
+        <select id="providerSelect" title="Data Provider">
+          <option value="mock">Demo mode (no API)</option>
+          <option value="alphavantage">Alpha Vantage</option>
+          <option value="finnhub">Finnhub</option>
+        </select>
+        <input id="apiKeyInput" class="input" placeholder="API Key (if required)" />
+        <button id="addBtn" class="primary">Add to Watchlist</button>
+      </div>
+
+      <div class="row" style="padding: 0 16px 12px 16px; justify-content: space-between;">
+        <div class="row" style="gap: 12px; flex-wrap: wrap;">
+          <span class="chip">Refresh every
+            <select id="refreshSelect" style="width:auto;">
+              <option value="15">15s</option>
+              <option value="30" selected>30s</option>
+              <option value="60">60s</option>
+              <option value="120">2m</option>
+            </select>
+          </span>
+          <span class="chip">Next update in <span id="countdown" class="countdown">—</span></span>
+          <span id="status" class="chip muted">Ready</span>
+        </div>
+        <div class="row" style="gap: 8px;">
+          <button id="refreshBtn" class="ghost">↻ Refresh now</button>
+          <button id="clearBtn" class="ghost">🗑 Clear watchlist</button>
+        </div>
+      </div>
+
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Name</th>
+              <th class="right">Price</th>
+              <th class="right">Change</th>
+              <th class="right">Today</th>
+              <th class="center">Spark</th>
+              <th class="right">Updated</th>
+              <th class="center">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <div>Tips: Use <em>Demo mode</em> to test without internet keys. Switch to Alpha Vantage or Finnhub once you add your API key. Your watchlist and settings are saved in your browser.</div>
+    </footer>
+  </div>
+
+  <template id="rowTemplate">
+    <tr data-symbol="">
+      <td><strong class="sym"></strong></td>
+      <td class="muted name">—</td>
+      <td class="right price">—</td>
+      <td class="right delta">—</td>
+      <td class="right range">—</td>
+      <td class="center">
+        <canvas class="spark" width="120" height="32" aria-label="Sparkline"></canvas>
+      </td>
+      <td class="right updated muted">—</td>
+      <td class="center">
+        <button class="ghost removeBtn">Remove</button>
+      </td>
+    </tr>
+  </template>
+
+  <script>
+    const $ = (sel, el=document) => el.querySelector(sel);
+    const $$ = (sel, el=document) => [...el.querySelectorAll(sel)];
+
+    const store = {
+      get: (k, d) => JSON.parse(localStorage.getItem(k) || JSON.stringify(d)),
+      set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+    };
+
+    const state = {
+      symbols: store.get('symbols', ['AAPL', 'MSFT', 'TSLA']),
+      provider: store.get('provider', 'mock'),
+      apiKey: store.get('apiKey', 'HI3T7PKQUKAAO3NU'),
+      refresh: store.get('refresh', 30),
+      theme: store.get('theme', 'dark'),
+      lastPrices: {}, // for sparkline
+      countdown: null,
+      timer: null,
+    };
+
+    // THEME
+    const themeSelect = $('#themeSelect');
+    document.documentElement.setAttribute('data-theme', state.theme);
+    themeSelect.value = state.theme;
+    themeSelect.addEventListener('change', () => {
+      state.theme = themeSelect.value;
+      store.set('theme', state.theme);
+      document.documentElement.setAttribute('data-theme', state.theme);
+    });
+
+    // CONTROLS
+    const rows = $('#rows');
+    const rowTpl = $('#rowTemplate');
+    const symbolInput = $('#symbolInput');
+    const providerSelect = $('#providerSelect');
+    const apiKeyInput = $('#apiKeyInput');
+    const addBtn = $('#addBtn');
+    const refreshBtn = $('#refreshBtn');
+    const clearBtn = $('#clearBtn');
+    const refreshSelect = $('#refreshSelect');
+    const status = $('#status');
+    const countdownEl = $('#countdown');
+
+    providerSelect.value = state.provider;
+    apiKeyInput.value = state.apiKey;
+    refreshSelect.value = String(state.refresh);
+
+    providerSelect.addEventListener('change', () => {
+      state.provider = providerSelect.value;
+      store.set('provider', state.provider);
+      tick(true);
+    });
+
+    apiKeyInput.addEventListener('input', () => {
+  state.apiKey = apiKeyInput.value.trim();
+  store.set('apiKey', state.apiKey);
+});
+
+
+    refreshSelect.addEventListener('change', () => {
+      state.refresh = Number(refreshSelect.value);
+      store.set('refresh', state.refresh);
+      startAutoRefresh();
+    });
+
+    addBtn.addEventListener('click', () => {
+      const syms = symbolInput.value.toUpperCase().replace(/\s+/g, '').split(',').filter(Boolean);
+      if (!syms.length) return;
+      state.symbols = Array.from(new Set([...state.symbols, ...syms]));
+      store.set('symbols', state.symbols);
+      symbolInput.value = '';
+      render();
+      tick(true);
+    });
+
+    refreshBtn.addEventListener('click', () => tick(true));
+    clearBtn.addEventListener('click', () => {
+      if (!confirm('Clear your entire watchlist?')) return;
+      state.symbols = [];
+      store.set('symbols', state.symbols);
+      render();
+    });
+
+    // DATA PROVIDERS
+    const providers = {
+      async alphavantage(symbol) {
+        const key = state.apiKey || '';
+        if (!key) throw new Error('Alpha Vantage API key missing');
+        const url = `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(key)}`;
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('Network error');
+        const j = await r.json();
+        const q = j['Global Quote'] || {};
+        if (!q['05. price']) throw new Error('No data');
+        return {
+          symbol: symbol.toUpperCase(),
+          name: symbol.toUpperCase(),
+          price: Number(q['05. price']),
+          change: Number(q['09. change']),
+          changePct: Number(q['10. change percent'].replace('%','')),
+          high: Number(q['03. high']),
+          low: Number(q['04. low']),
+          time: new Date().toISOString(),
+        };
+      },
+      async finnhub(symbol) {
+        const key = state.apiKey || '';
+        if (!key) throw new Error('Finnhub API key missing');
+        const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(key)}`;
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('Network error');
+        const j = await r.json();
+        if (!j || !j.c) throw new Error('No data');
+        return {
+          symbol: symbol.toUpperCase(),
+          name: symbol.toUpperCase(),
+          price: Number(j.c),
+          change: Number(j.d),
+          changePct: Number(j.dp),
+          high: Number(j.h),
+          low: Number(j.l),
+          time: new Date(j.t ? j.t * 1000 : Date.now()).toISOString(),
+        };
+      },
+      async mock(symbol) {
+        // Deterministic pseudo-random seeded by symbol
+        const seed = [...symbol.toUpperCase()].reduce((a,c)=>a+c.charCodeAt(0), 0);
+        const rand = (n) => {
+          const x = Math.sin(n + seed) * 10000; return x - Math.floor(x);
+        };
+        const base = 100 + rand(Date.now()/1000)*50;
+        const changePct = Math.round((rand(2) - 0.5) * 400) / 10; // -20%..+20%
+        const price = Math.max(1, base * (1 + changePct/100));
+        const span = price * 0.04;
+        const high = price + span * (0.5 + rand(3));
+        const low = price - span * (0.5 + rand(4));
+        return {
+          symbol: symbol.toUpperCase(),
+          name: `${symbol.toUpperCase()} Inc. (Demo)`,
+          price: Number(price.toFixed(2)),
+          change: Number((price * changePct/100).toFixed(2)),
+          changePct: Number(changePct.toFixed(2)),
+          high: Number(high.toFixed(2)),
+          low: Number(low.toFixed(2)),
+          time: new Date().toISOString(),
+        };
+      }
+    };
+
+    // RENDER
+    function render() {
+      rows.innerHTML = '';
+      state.symbols.forEach(sym => {
+        const tr = rowTpl.content.cloneNode(true);
+        const el = tr.querySelector('tr');
+        el.dataset.symbol = sym;
+        $('.sym', tr).textContent = sym;
+        $('.removeBtn', tr).addEventListener('click', () => removeSymbol(sym));
+        rows.appendChild(tr);
+      });
+      if (!state.symbols.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 8; td.className = 'center muted';
+        td.textContent = 'No symbols yet. Add tickers above (comma-separated).';
+        tr.appendChild(td); rows.appendChild(tr);
+      }
+    }
+
+    function removeSymbol(sym) {
+      state.symbols = state.symbols.filter(s => s !== sym);
+      store.set('symbols', state.symbols);
+      render();
+    }
+
+    // UTILS
+    const fmt = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmt0 = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+    const fmtTime = (iso) => new Date(iso).toLocaleTimeString();
+
+    function setStatus(msg, kind='info') {
+      status.textContent = msg;
+      status.classList.remove('pos','neg','warn');
+      if (kind === 'ok') status.classList.add('pos');
+      if (kind === 'err') status.classList.add('neg');
+      if (kind === 'warn') status.classList.add('warn');
+    }
+
+    function drawSpark(canvas, series=[]) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0,0,w,h);
+      if (!series.length) return;
+      const min = Math.min(...series), max = Math.max(...series);
+      const pad = 2; const range = max - min || 1;
+      ctx.lineWidth = 1.5; ctx.beginPath();
+      series.forEach((v,i) => {
+        const x = pad + i*( (w - pad*2) / Math.max(1, series.length-1) );
+        const y = h - pad - ((v - min) / range) * (h - pad*2);
+        if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      });
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+      ctx.stroke();
+      // last point dot
+      const last = series[series.length-1];
+      const x = w - pad; const y = h - pad - ((last - min) / range) * (h - pad*2);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI*2); ctx.fill();
+    }
+
+    function pushPrice(sym, price) {
+      const arr = state.lastPrices[sym] || [];
+      arr.push(price);
+      if (arr.length > 50) arr.shift();
+      state.lastPrices[sym] = arr;
+      return arr;
+    }
+
+    async function loadOne(sym) {
+      const prov = providers[state.provider];
+      try {
+        const data = await prov(sym);
+        const tr = rows.querySelector(`tr[data-symbol="${CSS.escape(sym)}"]`);
+        if (!tr) return;
+        $('.name', tr).textContent = data.name || sym;
+        $('.price', tr).textContent = `$${fmt.format(data.price)}`;
+        const d = data.change, p = data.changePct;
+        const deltaEl = $('.delta', tr);
+        deltaEl.innerHTML = (d >= 0 ? '+' : '') + fmt.format(d) + ` (<span class="${p>=0?'pos':'neg'}">${p>=0?'+':''}${fmt.format(p)}%</span>)`;
+        $('.range', tr).innerHTML = `$${fmt.format(data.low)} – $${fmt.format(data.high)}`;
+        $('.updated', tr).textContent = fmtTime(data.time);
+        const spark = $('.spark', tr);
+        const series = pushPrice(sym, data.price);
+        drawSpark(spark, series);
+        setStatus(`Updated ${sym}`, 'ok');
+      } catch (e) {
+        const tr = rows.querySelector(`tr[data-symbol="${CSS.escape(sym)}"]`);
+        if (tr) {
+          $('.price', tr).textContent = '—';
+          $('.delta', tr).innerHTML = `<span class="warn">${e.message}</span>`;
+          $('.updated', tr).textContent = '—';
+        }
+        setStatus(`${sym}: ${e.message}`, 'err');
+      }
+    }
+
+    async function tick(force=false) {
+      if (!state.symbols.length) return;
+      if (force) { setStatus('Refreshing…'); }
+      await Promise.all(state.symbols.map(loadOne));
+      resetCountdown();
+    }
+
+    function startAutoRefresh() {
+      if (state.timer) clearInterval(state.timer);
+      resetCountdown();
+      state.timer = setInterval(tick, state.refresh * 1000);
+    }
+
+    function resetCountdown() {
+      let t = state.refresh;
+      countdownEl.textContent = fmt0.format(t) + 's';
+      if (state.countdown) clearInterval(state.countdown);
+      state.countdown = setInterval(() => {
+        t -= 1;
+        if (t < 0) t = state.refresh;
+        countdownEl.textContent = fmt0.format(t) + 's';
+      }, 1000);
+    }
+
+    // INIT
+    render();
+    tick(true);
+    startAutoRefresh();
+  </script>
+</body>
+</html>
